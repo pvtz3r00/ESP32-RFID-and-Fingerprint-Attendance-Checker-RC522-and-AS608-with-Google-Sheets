@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<title>Attendance Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+  :root {
+    --bg: #f1f4f6; --surface: #ffffff; --ink: #14202b; --muted: #566675; --line: #d3dce3;
+    --accent: #0f6b6e; --accent-ink: #ffffff; --amber: #e0a100; --amber-bg: #fff6dc;
+    --ok: #1f7a46; --bad: #b83232;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10161c; --surface: #18212a; --ink: #e6edf2; --muted: #9aa9b6; --line: #2b3946;
+      --accent: #3fb6b0; --accent-ink: #08201f; --amber: #f0b429; --amber-bg: #2a2410;
+      --ok: #4cc382; --bad: #ef7676;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 "Atkinson Hyperlegible", system-ui, sans-serif; }
+  .hidden { display: none !important; }
+  button, input { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* login */
+  #login { max-width: 360px; margin: 14vh auto 0; padding: 0 20px; }
+  #login h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  #login p { color: var(--muted); margin: 0 0 20px; }
+  label { display: block; font-weight: 700; margin: 14px 0 4px; }
+  input[type=text], input[type=password], input[type=date], input[type=time], select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+  }
+  .btn { border: 0; border-radius: 6px; padding: 10px 16px; cursor: pointer; font-weight: 700; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.ghost { background: transparent; border: 1px solid var(--line); }
+  .btn.danger { background: transparent; border: 1px solid var(--bad); color: var(--bad); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  #loginBtn { width: 100%; margin-top: 20px; }
+  .err { color: var(--bad); min-height: 1.5em; margin-top: 10px; }
+
+  /* app shell */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+           padding: 14px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 1.15rem; margin: 0; }
+  nav { display: flex; gap: 4px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 14px; cursor: pointer; color: var(--muted); white-space: nowrap; }
+  nav button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
+  .badge { display: inline-block; min-width: 1.4em; padding: 0 6px; margin-left: 6px; border-radius: 99px;
+           background: var(--amber); color: #1b1400; font-size: .85rem; text-align: center; }
+  main { max-width: 880px; margin: 0 auto; padding: 20px; }
+  h2 { font-size: 1.1rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .empty { color: var(--muted); padding: 24px 0; }
+
+  /* pending requests */
+  .req { background: var(--amber-bg); border-left: 5px solid var(--amber); border-radius: 0 6px 6px 0;
+         padding: 14px 16px; margin-bottom: 12px; }
+  .req .uid { font: 700 1.25rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
+  .req .meta { color: var(--muted); margin: 2px 0 12px; }
+  .req .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .req input { flex: 1 1 200px; }
+
+  /* tables */
+  .tools { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 12px; }
+  .tools label { margin: 0 0 4px; }
+  .summary { margin-left: auto; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 700; background: color-mix(in srgb, var(--line) 35%, var(--surface)); }
+  .wrap { overflow-x: auto; }
+  .granted { color: var(--ok); font-weight: 700; }
+  .denied { color: var(--bad); font-weight: 700; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9rem; }
+  .note { color: var(--muted); font-size: .9rem; }
+
+  .now { padding: 10px 20px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .now.idle { background: var(--surface); color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--line); }
+  .form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; margin-bottom: 16px; }
+  .form .wide { grid-column: 1 / -1; }
+  .days { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .chk { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
+  .chk input { width: 1.1rem; height: 1.1rem; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 90vw;
+           background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 6px; z-index: 5; }
+  #toast.bad { background: var(--bad); color: #fff; }
+  @media (prefers-reduced-motion: no-preference) { #toast { transition: opacity .2s; } }
+</style>
+</head>
+<body>
+
+<section id="login">
+  <h1>Attendance admin</h1>
+  <p>Sign in to approve new cards and review attendance.</p>
+  <label for="user">Username</label>
+  <input id="user" type="text" autocomplete="username">
+  <label for="pass">Password</label>
+  <input id="pass" type="password" autocomplete="current-password">
+  <button id="loginBtn" class="btn primary">Sign in</button>
+  <div id="loginErr" class="err" role="alert"></div>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <h1>Attendance admin</h1>
+    <button id="logoutBtn" class="btn ghost">Sign out</button>
+  </header>
+  <div id="nowBar" class="now idle">Checking the class schedule...</div>
+  <nav role="tablist">
+    <button role="tab" data-tab="pending" aria-selected="true">Approvals<span id="pendBadge" class="badge" style="display:none">0</span></button>
+    <button role="tab" data-tab="attendance" aria-selected="false">Attendance</button>
+    <button role="tab" data-tab="schedule" aria-selected="false">Schedule</button>
+    <button role="tab" data-tab="users" aria-selected="false">Enrolled users</button>
+  </nav>
+
+  <main>
+    <div id="tab-pending">
+      <h2>Waiting for a decision</h2>
+      <p class="sub">An unknown card and an unknown fingerprint were scanned together. The person is standing at the terminal now.</p>
+      <div id="pendingList"></div>
+    </div>
+
+    <div id="tab-attendance" class="hidden">
+      <div class="tools">
+        <div><label for="date">Day</label><input id="date" type="date"></div>
+        <button id="refreshBtn" class="btn ghost">Refresh</button>
+        <div><label for="clsFilter">Class</label><select id="clsFilter"></select></div>
+        <div id="attSummary" class="summary"></div>
+      </div>
+      <div class="wrap"><table>
+        <thead><tr><th>Time</th><th>Class</th><th>Name</th><th>Result</th><th>Card</th><th>Note</th></tr></thead>
+        <tbody id="attBody"></tbody>
+      </table></div>
+    </div>
+
+    <div id="tab-schedule" class="hidden">
+      <h2>Class schedule</h2>
+      <p class="sub">Every scan is tagged with the class running at that moment, for example "7AM - 9AM - Mathematics". Leave all days unticked for every day. Times use the Apps Script time zone. Students can sign in any time before the last 15 minutes of a class and time out during those last 15 minutes. Anyone who hasn't signed in by then is turned away as too late.</p>
+      <div class="form">
+        <div class="wide"><label for="subj">Subject</label><input id="subj" type="text" maxlength="60" placeholder="e.g. Mathematics"></div>
+        <div><label for="tStart">Starts</label><input id="tStart" type="time"></div>
+        <div><label for="tEnd">Ends</label><input id="tEnd" type="time"></div>
+        <div class="wide"><label>Days</label><div id="dayBox" class="days"></div></div>
+        <div><button id="addClassBtn" class="btn primary">Add class</button></div>
+      </div>
+      <div class="wrap"><table>
+        <thead><tr><th>Time</th><th>Subject</th><th>Days</th><th></th></tr></thead>
+        <tbody id="schedBody"></tbody>
+      </table></div>
+    </div>
+
+    <div id="tab-users" class="hidden">
+      <h2>Enrolled users</h2>
+      <p class="sub">Removing a user blocks their card. Their fingerprint stays on the sensor until another person is enrolled in the same slot.</p>
+      <div class="wrap"><table>
+        <thead><tr><th>Name</th><th>Card</th><th>Finger slot</th><th>Enrolled</th><th></th></tr></thead>
+        <tbody id="userBody"></tbody>
+      </table></div>
+    </div>
+  </main>
+</section>
+
+<div id="toast" class="hidden" role="status"></div>
+
+<script>
+  var token = null, pollTimer = null, nowTimer = null, pendingSig = null, toastTimer = null;
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function toast(msg, bad) {
+    var t = el('toast');
+    t.textContent = msg; t.className = bad ? 'bad' : '';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = 'hidden'; }, 4500);
+  }
+
+  // Calls a server function; a lapsed session sends the person back to the sign-in screen.
+  function run(fn, args, onOk, onErr) {
+    var r = google.script.run
+      .withSuccessHandler(onOk || function () {})
+      .withFailureHandler(function (e) {
+        var m = (e && e.message) || String(e);
+        if (m.indexOf('SESSION_EXPIRED') >= 0) { showLogin('Your session ended. Sign in again.'); return; }
+        if (onErr) onErr(m); else toast(m, true);
+      });
+    r[fn].apply(r, args);
+  }
+
+  /* ---- sign in / out ---- */
+  function showLogin(msg) {
+    token = null; pendingSig = null;
+    clearInterval(pollTimer); clearInterval(nowTimer);
+    el('app').classList.add('hidden');
+    el('login').classList.remove('hidden');
+    el('loginErr').textContent = msg || '';
+    el('loginBtn').disabled = false;
+  }
+  function doLogin() {
+    el('loginBtn').disabled = true; el('loginErr').textContent = '';
+    run('login', [el('user').value.trim(), el('pass').value], function (res) {
+      el('loginBtn').disabled = false;
+      if (!res.ok) { el('loginErr').textContent = res.error; return; }
+      token = res.token; el('pass').value = '';
+      el('login').classList.add('hidden'); el('app').classList.remove('hidden');
+      refreshAll();
+      pollTimer = setInterval(pollPending, 5000);
+      nowTimer = setInterval(pollNow, 60000);
+    }, function (m) { el('loginBtn').disabled = false; el('loginErr').textContent = m; });
+  }
+  el('loginBtn').addEventListener('click', doLogin);
+  el('pass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+  el('logoutBtn').addEventListener('click', function () { showLogin('Signed out.'); });
+
+  /* ---- tabs ---- */
+  document.querySelector('nav').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('nav button').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
+    ['pending', 'attendance', 'schedule', 'users'].forEach(function (t) {
+      el('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
+    });
+    refreshAll();
+  });
+
+  /* ---- data ---- */
+  function refreshAll() {
+    run('getDashboard', [token, el('date').value], function (d) {
+      el('date').value = d.date;
+      renderPending(d.pending, true);
+      renderAttendance(d.attendance);
+      renderUsers(d.users);
+      renderSchedule(d.schedule);
+      setNow(d.current);
+    });
+  }
+  function pollPending() { run('getPending', [token], function (p) { renderPending(p, false); }, function () {}); }
+  el('refreshBtn').addEventListener('click', refreshAll);
+  el('date').addEventListener('change', refreshAll);
+
+  function renderPending(list, force) {
+    var sig = list.map(function (r) { return r.id; }).join(',');
+    var badge = el('pendBadge');
+    badge.textContent = list.length;
+    badge.style.display = list.length ? '' : 'none';
+    if (sig === pendingSig && !force) return;       // don't wipe a name that is being typed
+    if (sig === pendingSig && force && document.activeElement && document.activeElement.closest('#pendingList')) return;
+    pendingSig = sig;
+    var box = el('pendingList');
+    if (!list.length) {
+      box.innerHTML = '<p class="empty">Nothing waiting. New requests appear here within a few seconds.</p>';
+      return;
+    }
+    box.innerHTML = list.map(function (r) {
+      return '<div class="req" data-id="' + esc(r.id) + '">' +
+        '<div class="uid">' + esc(r.uid) + '</div>' +
+        '<div class="meta">Card not enrolled. Fingerprint not enrolled. Scanned at ' + esc(r.at) + '.</div>' +
+        '<div class="row">' +
+          '<input type="text" maxlength="32" placeholder="Full name" aria-label="Full name for card ' + esc(r.uid) + '">' +
+          '<button class="btn primary" data-act="approve">Approve and enroll</button>' +
+          '<button class="btn danger" data-act="deny">Deny</button>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  el('pendingList').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var card = b.closest('.req');
+    if (b.dataset.act === 'approve') approve(card); else deny(card);
+  });
+  el('pendingList').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') approve(e.target.closest('.req'));
+  });
+
+  function setBusy(card, busy) {
+    card.querySelectorAll('button').forEach(function (b) { b.disabled = busy; });
+  }
+  function approve(card) {
+    setBusy(card, true);
+    run('approveRequest', [token, card.dataset.id, card.querySelector('input').value], function (r) {
+      toast('Approved. The terminal now asks the person to scan their finger twice.');
+      pendingSig = null; refreshAll();
+    }, function (m) { setBusy(card, false); toast(m, true); });
+  }
+  function deny(card) {
+    setBusy(card, true);
+    run('denyRequest', [token, card.dataset.id], function () {
+      toast('Denied. The terminal shows Access Denied.');
+      pendingSig = null; refreshAll();
+    }, function (m) { setBusy(card, false); toast(m, true); });
+  }
+
+  var attRows = [];
+  function renderAttendance(rows) {
+    attRows = rows;
+    var sel = el('clsFilter'), keep = sel.value || '__all';
+    var seen = {}, opts = '<option value="__all">All classes</option>';
+    rows.forEach(function (r) {
+      var k = r.cls || '__none';
+      if (seen[k]) return; seen[k] = true;
+      opts += '<option value="' + esc(k) + '">' + esc(r.cls || 'No class scheduled') + '</option>';
+    });
+    sel.innerHTML = opts;
+    sel.value = seen[keep] ? keep : '__all';
+    drawAttendance();
+  }
+  el('clsFilter').addEventListener('change', drawAttendance);
+  function drawAttendance() {
+    var f = el('clsFilter').value;
+    var rows = attRows.filter(function (r) { return f === '__all' || (r.cls || '__none') === f; });
+    var granted = {}, denied = 0;
+    rows.forEach(function (r) { if (r.result === 'GRANTED') granted[r.uid] = true; else denied++; });
+    el('attSummary').textContent = Object.keys(granted).length + ' present, ' + denied + ' denied';
+    el('attBody').innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr><td class="mono">' + esc(r.time) + '</td><td>' + (r.cls ? esc(r.cls) : '<span class="note">No class scheduled</span>') + '</td>' +
+        '<td>' + esc(r.name) + '</td>' +
+        '<td class="' + (r.result === 'GRANTED' ? 'granted' : 'denied') + '">' + (r.result === 'GRANTED' ? 'Granted' : 'Denied') + '</td>' +
+        '<td class="mono">' + esc(r.uid) + '</td><td class="note">' + esc(r.note) + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" class="empty">No scans for this selection.</td></tr>';
+  }
+
+  /* ---- class schedule ---- */
+  var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  el('dayBox').innerHTML = DAYS.map(function (d) {
+    return '<label class="chk"><input type="checkbox" value="' + d + '">' + d + '</label>';
+  }).join('');
+
+  function setNow(label) {
+    var bar = el('nowBar');
+    bar.textContent = label ? 'Now in session: ' + label : 'No class in session right now';
+    bar.className = 'now' + (label ? '' : ' idle');
+  }
+  function pollNow() { run('getCurrentClass', [token], setNow, function () {}); }
+
+  function renderSchedule(list) {
+    el('schedBody').innerHTML = list.length ? list.map(function (c) {
+      return '<tr><td class="mono">' + esc(c.time) + '</td><td>' + esc(c.subject) + '</td><td>' + esc(c.days) + '</td>' +
+        '<td><button class="btn danger" data-id="' + esc(c.id) + '" data-name="' + esc(c.subject) + '">Delete</button></td></tr>';
+    }).join('') : '<tr><td colspan="4" class="empty">No classes yet. Add one above.</td></tr>';
+  }
+  el('addClassBtn').addEventListener('click', function () {
+    var days = [].slice.call(document.querySelectorAll('#dayBox input:checked')).map(function (x) { return x.value; });
+    var btn = el('addClassBtn'); btn.disabled = true;
+    run('saveClass', [token, el('subj').value, days, el('tStart').value, el('tEnd').value], function () {
+      btn.disabled = false;
+      el('subj').value = '';
+      toast('Class added.'); refreshAll();
+    }, function (m) { btn.disabled = false; toast(m, true); });
+  });
+  el('schedBody').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (!confirm('Delete ' + b.dataset.name + ' from the schedule? Past attendance keeps its class label.')) return;
+    b.disabled = true;
+    run('deleteClass', [token, b.dataset.id], function () { toast('Class deleted.'); refreshAll(); },
+        function (m) { b.disabled = false; toast(m, true); });
+  });
+
+  function renderUsers(rows) {
+    el('userBody').innerHTML = rows.length ? rows.map(function (u) {
+      return '<tr><td>' + esc(u.name) + '</td><td class="mono">' + esc(u.uid) + '</td><td>' + esc(u.fid) +
+        '</td><td class="note">' + esc(u.enrolledAt) + '</td>' +
+        '<td><button class="btn danger" data-uid="' + esc(u.uid) + '" data-name="' + esc(u.name) + '">Remove</button></td></tr>';
+    }).join('') : '<tr><td colspan="5" class="empty">No one is enrolled yet.</td></tr>';
+  }
+  el('userBody').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (!confirm('Remove ' + b.dataset.name + '? Their card will be denied from now on.')) return;
+    b.disabled = true;
+    run('removeUser', [token, b.dataset.uid], function () { toast('Removed ' + b.dataset.name + '.'); refreshAll(); },
+        function (m) { b.disabled = false; toast(m, true); });
+  });
+</script>
+</body>
+</html>
